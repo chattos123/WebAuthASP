@@ -1,32 +1,38 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using WebApplicationTest.Services;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using WebApplicationTest.Models;
+using WebApplicationTest.Services;
 
 namespace WebApplicationTest.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class AuthController : ControllerBase
+    public class AuthController(AuthService authService) : ControllerBase
     {
-        private readonly UserService _userService;
-
-        public AuthController(UserService userService)
+        [HttpPost("register")]
+        [AllowAnonymous]
+        public async Task<IActionResult> Register([FromBody] RegisterModel model, CancellationToken cancellationToken)
         {
-            _userService = userService;
+            var result = await authService.RegisterAsync(model, cancellationToken);
+            if (!result.Success)
+            {
+                return Conflict(new { message = result.Error });
+            }
+
+            return StatusCode(StatusCodes.Status201Created, new { message = "User registered successfully." });
         }
 
         [HttpPost("login")]
-        public IActionResult Login([FromBody] UserProfile login)
+        [AllowAnonymous]
+        public async Task<IActionResult> Login([FromBody] LoginModel model, CancellationToken cancellationToken)
         {
-            var user = _userService.GetUser(login.Username, login.Password);
-            if (user == null)
+            var result = await authService.LoginAsync(model, cancellationToken);
+            if (!result.Success)
             {
-                return Unauthorized(new { message = "Invalid credentials" });
+                return Unauthorized(new { message = result.Error });
             }
 
-            // For demo: return a fake JWT string
-            var fakeJwt = $"FAKE-JWT-TOKEN-FOR-{user.Username}-{user.Role}";
-            return Ok(new { token = fakeJwt });
+            return Ok(new { token = result.Token });
         }
     }
 }

@@ -1,8 +1,13 @@
 ﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Text;
+using WebApplicationTest.DataAccess.Interface;
+using WebApplicationTest.Models;
 using WebApplicationTest.Services;
+using WebApplicationTest.DataAccess;
+using WebApplicationTest.Services.Interface;
 
 namespace WebApplicationTest
 {
@@ -16,26 +21,41 @@ namespace WebApplicationTest
             builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 .AddJwtBearer(delegate (JwtBearerOptions options)
                 {
-                    TokenValidationParameters parameters = new TokenValidationParameters();
-                    parameters.ValidateIssuer = true;
-                    parameters.ValidateAudience = true;
-                    parameters.ValidateLifetime = true;
-                    parameters.ValidateIssuerSigningKey = true;
-                    parameters.ValidIssuer = builder.Configuration["Jwt:Issuer"];
-                    parameters.ValidAudience = builder.Configuration["Jwt:Audience"];
-                    parameters.IssuerSigningKey = new SymmetricSecurityKey(
-                        Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!));
+                    var parameters = new TokenValidationParameters
+                    {
+                        ValidateIssuer = true,
+                        ValidateAudience = true,
+                        ValidateLifetime = true,
+                        ValidateIssuerSigningKey = true,
+                        ValidIssuer = builder.Configuration["Jwt:Issuer"],
+                        ValidAudience = builder.Configuration["Jwt:Audience"],
+                        IssuerSigningKey = new SymmetricSecurityKey(
+                            Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
+                    };
 
                     options.TokenValidationParameters = parameters;
                 });
 
-            builder.Services.AddSingleton<UserService>();
+            builder.Services.AddAuthorization();
 
+            // ✅ Application & Authentication Plugin Services
+            // Keep Scoped so services that eventually wrap a Scoped EF Core DbContext don't hit captive-dependency errors
+            builder.Services.AddSingleton<UserService>();
+            builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
+
+            // TODO: Replace InMemoryUserRoleStore with your EF Core / database-backed IUserRoleStore implementation
+            //builder.Services.AddScoped<IUserRoleStore, InMemoryUserRoleStore>();
+            builder.Services.AddUserRoleStore(builder.Configuration);
+
+            // Active Authenticator plugin (swap DatabaseAuthenticator for a 3rd-party plugin later)
+            builder.Services.AddScoped<IAuthenticator, DatabaseAuthenticator>();
+
+            // Business Logic layer consuming IAuthenticator
+            builder.Services.AddScoped<AuthService>();
 
             // Add services to the container
             builder.Services.AddControllers();
             builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen();
 
             builder.Services.AddSwaggerGen(options =>
             {
@@ -60,7 +80,8 @@ namespace WebApplicationTest
                                 Id = "Bearer"
                             }
                         },
-                        new string[] {}
+                        //new string[] {}
+                        Array.Empty<string>()
                     }
                 });
             });
