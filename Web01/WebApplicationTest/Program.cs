@@ -86,6 +86,17 @@ namespace WebApplicationTest
                 });
             });
 
+            // Before builder.Build()
+            builder.Services.AddCors(options =>
+            {
+                options.AddPolicy("ReactDevClient", policy =>
+                {
+                    policy.WithOrigins("http://localhost:5173")
+                          .AllowAnyHeader()
+                          .AllowAnyMethod();
+                });
+            });
+
             WebApplication app = builder.Build();
 
             // Configure the HTTP request pipeline
@@ -96,6 +107,11 @@ namespace WebApplicationTest
             }
 
             app.UseHttpsRedirection();
+
+            // After builder.Build()
+            app.UseHttpsRedirection();
+
+            app.UseCors("ReactDevClient");
 
             // ✅ Authentication must come before Authorization
             app.UseAuthentication();
