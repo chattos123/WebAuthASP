@@ -91,7 +91,10 @@ namespace WebApplicationTest
             {
                 options.AddPolicy("ReactDevClient", policy =>
                 {
-                    policy.WithOrigins("http://localhost:5173")
+                    policy.WithOrigins(
+                            "http://localhost:5173",
+                            "http://192.168.1.7:5173" // Replace <LINUX_IP> with your Linux machine's IP
+                          )
                           .AllowAnyHeader()
                           .AllowAnyMethod();
                 });
